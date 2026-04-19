@@ -1,0 +1,17 @@
+name: BuildToolPlus
+version: '${version}'
+main: net.azisaba.buildtoolplus.BuildToolPlus
+api-version: '1.15'
+commands:
+  buildtool:
+    description: BuildTool Command
+    usage: /buildtool <subCommand>
+    aliases:
+      - buildmenu
+permissions:
+  buildtool.admin:
+    description: Allows user to use /buildtool command.
+    default: op
+  buildtool.bypasslimit:
+    description: Allows user to bypass block limits.
+    default: op

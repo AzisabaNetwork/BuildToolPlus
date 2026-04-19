@@ -1,0 +1,204 @@
+package net.azisaba.buildtoolplus;
+
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.Arrays;
+
+public class GuiManager implements Listener {
+
+    private final BuildToolPlus plugin;
+    private final SettingsManager settingsManager;
+    private final BuildProcess buildProcess;
+    private final ToolManager toolManager;
+    private final String GUI_TITLE = "BuildTool Menu";
+    private final String CONFIRM_TITLE = "最終確認 - BuildTool Menu";
+
+    public GuiManager(BuildToolPlus plugin, SettingsManager settingsManager, BuildProcess buildProcess, ToolManager toolManager) {
+        this.plugin = plugin;
+        this.settingsManager = settingsManager;
+        this.buildProcess = buildProcess;
+        this.toolManager = toolManager;
+    }
+
+    public void openGui(Player player) {
+        Inventory gui = Bukkit.createInventory(null, 9, GUI_TITLE);
+        SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
+
+        gui.setItem(0, createIcon(Material.RED_WOOL, ChatColor.RED + "Undo", ChatColor.GRAY + "直前の操作を取り消し"));
+        gui.setItem(1, createIcon(Material.LIME_WOOL, ChatColor.GREEN + "Redo", ChatColor.GRAY + "Undoを取り消し"));
+
+        Material undoMat = data.isUndoEnabled() ? Material.WRITABLE_BOOK : Material.BOOK;
+        String undoStatus = data.isUndoEnabled() ? ChatColor.GREEN + "ON" : ChatColor.RED + "OFF";
+        gui.setItem(2, createIcon(undoMat, ChatColor.GOLD + "履歴保存: " + undoStatus, ChatColor.GRAY + "クリックで切替", ChatColor.GREEN + "OFFにするとサーバへの負荷を減らせます"));
+
+        if (data.getMode() == BuildMode.AREA_DELETE) {
+            gui.setItem(3, createIcon(Material.TNT, ChatColor.RED + "範囲削除",
+                    ChatColor.GRAY + "選択範囲のブロックを削除します",
+                    ChatColor.YELLOW + "※確認画面が開きます"));
+        } else if (data.getMode() == BuildMode.AREA_SELECT) {
+            gui.setItem(3, createIcon(Material.COMPASS, ChatColor.AQUA + "向き整列",
+                    ChatColor.GRAY + "選択範囲のブロックの向きを",
+                    ChatColor.WHITE + data.nextAlignment().name() + ChatColor.GRAY + " に揃えます"));
+        } else if (data.getMode() == BuildMode.AREA_PLACEMENT) {
+            gui.setItem(3, createIcon(Material.DIAMOND_BLOCK, ChatColor.AQUA + "範囲設置",
+                    ChatColor.GRAY + "選択範囲を指定ブロックで満たします"));
+        }
+
+        gui.setItem(4, createIcon(Material.LADDER, ChatColor.YELLOW + "設置数/範囲: " + ChatColor.AQUA + data.getBuildAmount(),
+                ChatColor.GRAY + "左クリック: " + ChatColor.RED + "-1",
+                ChatColor.GRAY + "右クリック: " + ChatColor.GREEN + "+1",
+                ChatColor.GRAY + "Shift+左: " + ChatColor.RED + "-10",
+                ChatColor.GRAY + "Shift+右: " + ChatColor.GREEN + "+10"));
+
+        Material posMat = data.isSurfacePlacement() ? Material.SCAFFOLDING : Material.STRUCTURE_VOID;
+        String posName = data.isSurfacePlacement() ? ChatColor.GREEN + "設置位置: 表面 (Surface)" : ChatColor.AQUA + "設置位置: 中心 (Center)";
+        gui.setItem(5, createIcon(posMat, posName,
+                ChatColor.GRAY + "クリックで切替",
+                ChatColor.DARK_GRAY + "----------------",
+                ChatColor.GRAY + "表面: ブロックの面の上に設置します",
+                ChatColor.GRAY + "中心: クリックしたブロックの周囲を埋めます"));
+
+        Material offHandMat = data.isOffHandEnabled() ? Material.SHIELD : Material.IRON_DOOR;
+        String offHandStatus = data.isOffHandEnabled() ? ChatColor.GREEN + "ON" : ChatColor.RED + "OFF";
+        gui.setItem(6, createIcon(offHandMat, ChatColor.GOLD + "オフハンド発動: " + offHandStatus));
+
+        Material replaceMat = data.isReplaceMode() ? Material.DIORITE : Material.GRANITE;
+        String replaceStatus = data.isReplaceMode() ? ChatColor.GREEN + "ON" : ChatColor.RED + "OFF";
+        gui.setItem(7, createIcon(replaceMat, ChatColor.GOLD + "置き換えモード: " + replaceStatus, ChatColor.GRAY + "クリックで切替", ChatColor.YELLOW + "ON: 全てのブロックを置き換え", ChatColor.YELLOW + "OFF: 空気ブロックのみ設置"));
+
+        ItemStack handItem = player.getInventory().getItemInMainHand();
+        ToolLevel level = toolManager.getToolLevel(handItem);
+        gui.setItem(8, createIcon(Material.NETHER_STAR,  ChatColor.AQUA + data.getMode().getName() + "モード",
+                ChatColor.GRAY + "現在のレベル: " + level.getDisplayName(),
+                ChatColor.GRAY + "クリックで切替"));
+
+        player.openInventory(gui);
+    }
+
+    public void openConfirmGui(Player player) {
+        Inventory confirmGui = Bukkit.createInventory(null, 9, CONFIRM_TITLE);
+        ItemStack yesItem = createIcon(Material.RED_STAINED_GLASS_PANE, ChatColor.RED + "" + ChatColor.BOLD + "実行する (削除)", ChatColor.GRAY + "元に戻せない場合があります");
+        ItemStack noItem = createIcon(Material.LIME_STAINED_GLASS_PANE, ChatColor.GREEN + "" + ChatColor.BOLD + "キャンセル", ChatColor.GRAY + "メニューに戻ります");
+        confirmGui.setItem(0, yesItem);
+        confirmGui.setItem(8, noItem);
+        player.openInventory(confirmGui);
+        player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 0.5f);
+    }
+
+    private ItemStack createIcon(Material mat, String name, String... lore) {
+        ItemStack item = new ItemStack(mat);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(name);
+        meta.setLore(Arrays.asList(lore));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        String title = event.getView().getTitle();
+        if (!title.equals(GUI_TITLE) && !title.equals(CONFIRM_TITLE)) return;
+        event.setCancelled(true);
+        if (event.getCurrentItem() == null || event.getCurrentItem().getType() == Material.AIR) return;
+        Player player = (Player) event.getWhoClicked();
+        if (title.equals(GUI_TITLE)) {
+            handleMainMenuClick(event, player);
+        } else if (title.equals(CONFIRM_TITLE)) {
+            handleConfirmMenuClick(event, player);
+        }
+    }
+
+    private void handleMainMenuClick(InventoryClickEvent event, Player player) {
+        SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
+        int slot = event.getSlot();
+        if (slot == 0) {
+            if (data.isUndoEnabled()) {
+                player.closeInventory();
+                buildProcess.performUndo(player);
+            } else {
+                event.setCancelled(true);
+            }
+        } else if (slot == 1) {
+            if (data.isUndoEnabled()) {
+                player.closeInventory();
+                buildProcess.performRedo(player);
+            } else  {
+                event.setCancelled(true);
+            }
+        } else if (slot == 2) {
+            data.toggleUndoEnabled();
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
+            openGui(player);
+        } else if (slot == 3) {
+            Location pos1 = settingsManager.getPos1(player.getUniqueId());
+            Location pos2 = settingsManager.getPos2(player.getUniqueId());
+            if (pos1 == null || pos2 == null || !pos1.getWorld().equals(pos2.getWorld())) {
+                player.closeInventory();
+                player.sendMessage(ChatColor.RED + "範囲(Pos1/Pos2)が正しく設定されていません。");
+                return;
+            }
+            if (data.getMode() == BuildMode.AREA_DELETE) {
+                openConfirmGui(player);
+            } else if (data.getMode() == BuildMode.AREA_SELECT) {
+                player.closeInventory();
+                org.bukkit.block.BlockFace targetFace = data.nextAlignment();
+                player.sendMessage(ChatColor.GREEN + "向きの整列を実行します: " + targetFace);
+                buildProcess.executeAlignment(player, pos1, pos2, targetFace);
+            } else if (data.getMode() == BuildMode.AREA_PLACEMENT) {
+                player.closeInventory();
+                buildProcess.executeAreaPlacement(player, pos1, pos2);
+            }
+        } else if (slot == 4) {
+            int change = 0;
+            if (event.isRightClick()) change = event.isShiftClick() ? 10 : 1;
+            else if (event.isLeftClick()) change = event.isShiftClick() ? -10 : -1;
+            data.setBuildAmount(data.getBuildAmount() + change);
+            openGui(player);
+        }else if (slot == 5) {
+            data.toggleSurfacePlacement();
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
+            openGui(player);
+        } else if (slot == 6) {
+            data.toggleOffHandEnabled();
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
+            openGui(player);
+        } else if (slot == 7) {
+            data.toggleReplaceMode();
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
+            openGui(player);
+        } else if (slot == 8) {
+            ItemStack handItem = player.getInventory().getItemInMainHand();
+            ToolLevel level = toolManager.getToolLevel(handItem);
+            data.nextMode(level);
+            player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
+            openGui(player);
+        }
+    }
+
+    private void handleConfirmMenuClick(InventoryClickEvent event, Player player) {
+        if (event.getCurrentItem().getType() == Material.RED_STAINED_GLASS_PANE) {
+            player.closeInventory();
+            Location pos1 = settingsManager.getPos1(player.getUniqueId());
+            Location pos2 = settingsManager.getPos2(player.getUniqueId());
+            if (pos1 != null && pos2 != null) {
+                player.sendMessage(ChatColor.RED + "範囲削除を実行します...");
+                buildProcess.executeRegionClear(player, pos1, pos2);
+                settingsManager.clearSelection(player.getUniqueId());
+            } else {
+                player.sendMessage(ChatColor.RED + "範囲情報が失われました");
+            }
+        } else if (event.getCurrentItem().getType() == Material.LIME_STAINED_GLASS_PANE) {
+            openGui(player);
+        }
+    }
+}

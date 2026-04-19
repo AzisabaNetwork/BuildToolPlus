@@ -1,0 +1,50 @@
+# BuildToolPlus Plugin Configuration
+
+# 各機能のブロック設置・変更上限数を設定します。
+# サーバのパフォーマンスに応じて調整してください。
+limits:
+  # 範囲削除モードで一度に削除できるブロック数の上限
+  area_delete: 10000
+  # 範囲選択モード（整列）で一度に変更できるブロック数の上限
+  area_select: 20000
+  # 範囲設置モードで一度に設置できるブロック数の上限
+  area_placement: 200
+
+# 各ツールレベルで使用可能な建築モードを設定します。
+# 使用可能なモード: LINE, SQUARE, DIAGONAL, AREA_PLACEMENT, DEBUG_STICK, AREA_SELECT, AREA_DELETE
+tool_levels:
+  1:
+    - LINE
+  2:
+    - LINE
+    - SQUARE
+  3:
+    - LINE
+    - SQUARE
+    - DIAGONAL
+  4:
+    - LINE
+    - SQUARE
+    - DIAGONAL
+    - DEBUG_STICK
+  5:
+    - LINE
+    - SQUARE
+    - DIAGONAL
+    - DEBUG_STICK
+    - AREA_SELECT
+  6:
+    - LINE
+    - SQUARE
+    - DIAGONAL
+    - DEBUG_STICK
+    - AREA_SELECT
+    - AREA_DELETE
+  7:
+    - LINE
+    - SQUARE
+    - DIAGONAL
+    - AREA_PLACEMENT
+    - DEBUG_STICK
+    - AREA_SELECT
+    - AREA_DELETE
