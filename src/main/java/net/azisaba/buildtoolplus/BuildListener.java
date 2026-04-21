@@ -56,6 +56,7 @@ public class BuildListener implements Listener {
         if (player.isSneaking()) {
             if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
                 data.nextMode(level);
+                plugin.getPreviewSync().sync(player);
                 player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 0.5f, 1.5f);
                 String msg = ChatColor.AQUA + "" + ChatColor.BOLD + data.getMode().getName() + "モードに切り替えました";
                 player.spigot().sendMessage(ChatMessageType.ACTION_BAR, new TextComponent(msg));
@@ -76,6 +77,7 @@ public class BuildListener implements Listener {
             if (mode == BuildMode.AREA_SELECT || mode == BuildMode.AREA_DELETE || mode == BuildMode.AREA_PLACEMENT) {
                 if (clickedBlock != null) {
                     settingsManager.setPos1(player.getUniqueId(), clickedBlock.getLocation());
+                    plugin.getPreviewSync().sync(player);
                     player.sendMessage(ChatColor.LIGHT_PURPLE + "始点(Pos1)を設定: " + formatLoc(clickedBlock));
                     plugin.getLogger().info(player.getName() + " set Pos1 at " + formatLoc(clickedBlock));
                 }
@@ -99,6 +101,7 @@ public class BuildListener implements Listener {
                         shouldExecute = true;
                     } else {
                         settingsManager.setPos2(player.getUniqueId(), clickedLoc);
+                        plugin.getPreviewSync().sync(player);
                         player.sendMessage(ChatColor.LIGHT_PURPLE + "終点(Pos2)を設定: " + formatLoc(clickedBlock));
                         player.spigot().sendMessage(ChatMessageType.ACTION_BAR,
                                 new TextComponent(ChatColor.YELLOW + "" + ChatColor.BOLD + "空気を右クリック" + ChatColor.YELLOW + "または" + ChatColor.BOLD + "同じブロックを右クリックして確定"));
@@ -115,6 +118,7 @@ public class BuildListener implements Listener {
                     }
                     if (mode == BuildMode.AREA_SELECT) {
                         org.bukkit.block.BlockFace targetFace = data.nextAlignment();
+                        plugin.getPreviewSync().sync(player);
                         player.sendMessage(ChatColor.GREEN + "向きの整列を実行します: " + targetFace);
                         buildProcess.executeAlignment(player, pos1, pos2, targetFace);
                     } else if (mode == BuildMode.AREA_DELETE) {

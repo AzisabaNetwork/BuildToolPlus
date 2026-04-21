@@ -33,6 +33,7 @@ public class GuiManager implements Listener {
     public void openGui(Player player) {
         Inventory gui = Bukkit.createInventory(null, 9, GUI_TITLE);
         SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
+        int maxBuildAmount = plugin.getMaxSquareBuildAmount(); // Get the configurable max build amount
 
         gui.setItem(0, createIcon(Material.RED_WOOL, ChatColor.RED + "Undo", ChatColor.GRAY + "直前の操作を取り消し"));
         gui.setItem(1, createIcon(Material.LIME_WOOL, ChatColor.GREEN + "Redo", ChatColor.GRAY + "Undoを取り消し"));
@@ -48,7 +49,7 @@ public class GuiManager implements Listener {
         } else if (data.getMode() == BuildMode.AREA_SELECT) {
             gui.setItem(3, createIcon(Material.COMPASS, ChatColor.AQUA + "向き整列",
                     ChatColor.GRAY + "選択範囲のブロックの向きを",
-                    ChatColor.WHITE + data.nextAlignment().name() + ChatColor.GRAY + " に揃えます"));
+                    ChatColor.WHITE + data.peekNextAlignment().name() + ChatColor.GRAY + " に揃えます"));
         } else if (data.getMode() == BuildMode.AREA_PLACEMENT) {
             gui.setItem(3, createIcon(Material.DIAMOND_BLOCK, ChatColor.AQUA + "範囲設置",
                     ChatColor.GRAY + "選択範囲を指定ブロックで満たします"));
@@ -58,7 +59,8 @@ public class GuiManager implements Listener {
                 ChatColor.GRAY + "左クリック: " + ChatColor.RED + "-1",
                 ChatColor.GRAY + "右クリック: " + ChatColor.GREEN + "+1",
                 ChatColor.GRAY + "Shift+左: " + ChatColor.RED + "-10",
-                ChatColor.GRAY + "Shift+右: " + ChatColor.GREEN + "+10"));
+                ChatColor.GRAY + "Shift+右: " + ChatColor.GREEN + "+10",
+                ChatColor.GRAY + "最大設置数: " + maxBuildAmount));
 
         Material posMat = data.isSurfacePlacement() ? Material.SCAFFOLDING : Material.STRUCTURE_VOID;
         String posName = data.isSurfacePlacement() ? ChatColor.GREEN + "設置位置: 表面 (Surface)" : ChatColor.AQUA + "設置位置: 中心 (Center)";
@@ -137,6 +139,7 @@ public class GuiManager implements Listener {
             }
         } else if (slot == 2) {
             data.toggleUndoEnabled();
+            plugin.getPreviewSync().sync(player);
             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
             openGui(player);
         } else if (slot == 3) {
@@ -152,6 +155,7 @@ public class GuiManager implements Listener {
             } else if (data.getMode() == BuildMode.AREA_SELECT) {
                 player.closeInventory();
                 org.bukkit.block.BlockFace targetFace = data.nextAlignment();
+                plugin.getPreviewSync().sync(player);
                 player.sendMessage(ChatColor.GREEN + "向きの整列を実行します: " + targetFace);
                 buildProcess.executeAlignment(player, pos1, pos2, targetFace);
             } else if (data.getMode() == BuildMode.AREA_PLACEMENT) {
@@ -162,24 +166,38 @@ public class GuiManager implements Listener {
             int change = 0;
             if (event.isRightClick()) change = event.isShiftClick() ? 10 : 1;
             else if (event.isLeftClick()) change = event.isShiftClick() ? -10 : -1;
-            data.setBuildAmount(data.getBuildAmount() + change);
+
+            int newAmount = data.getBuildAmount() + change;
+            int maxBuildAmount = plugin.getMaxSquareBuildAmount(); // Get the configurable max build amount
+            // Apply the limit
+            if (newAmount > maxBuildAmount) {
+                newAmount = maxBuildAmount;
+            } else if (newAmount < 1) { // Assuming a minimum of 1 for build amount
+                newAmount = 1;
+            }
+            data.setBuildAmount(newAmount);
+            plugin.getPreviewSync().sync(player);
             openGui(player);
         }else if (slot == 5) {
             data.toggleSurfacePlacement();
+            plugin.getPreviewSync().sync(player);
             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
             openGui(player);
         } else if (slot == 6) {
             data.toggleOffHandEnabled();
+            plugin.getPreviewSync().sync(player);
             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
             openGui(player);
         } else if (slot == 7) {
             data.toggleReplaceMode();
+            plugin.getPreviewSync().sync(player);
             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
             openGui(player);
         } else if (slot == 8) {
             ItemStack handItem = player.getInventory().getItemInMainHand();
             ToolLevel level = toolManager.getToolLevel(handItem);
             data.nextMode(level);
+            plugin.getPreviewSync().sync(player);
             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
             openGui(player);
         }
@@ -194,6 +212,7 @@ public class GuiManager implements Listener {
                 player.sendMessage(ChatColor.RED + "範囲削除を実行します...");
                 buildProcess.executeRegionClear(player, pos1, pos2);
                 settingsManager.clearSelection(player.getUniqueId());
+                plugin.getPreviewSync().sync(player);
             } else {
                 player.sendMessage(ChatColor.RED + "範囲情報が失われました");
             }

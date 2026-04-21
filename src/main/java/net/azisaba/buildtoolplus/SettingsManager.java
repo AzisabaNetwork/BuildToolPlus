@@ -131,7 +131,17 @@ public class SettingsManager {
             this.mode = BuildMode.LINE;
         }
         public BlockFace nextAlignment() {
-            BlockFace[] faces = {
+            alignmentIndex = (alignmentIndex + 1) % getAlignmentFaces().length;
+            return getAlignmentFaces()[alignmentIndex];
+        }
+
+        public BlockFace peekNextAlignment() {
+            BlockFace[] faces = getAlignmentFaces();
+            return faces[(alignmentIndex + 1) % faces.length];
+        }
+
+        private BlockFace[] getAlignmentFaces() {
+            return new BlockFace[] {
                     BlockFace.NORTH,
                     BlockFace.EAST,
                     BlockFace.SOUTH,
@@ -139,8 +149,6 @@ public class SettingsManager {
                     BlockFace.DOWN,
                     BlockFace.UP
             };
-            alignmentIndex = (alignmentIndex + 1) % faces.length;
-            return faces[alignmentIndex];
         }
 
         public boolean isUndoEnabled() {
