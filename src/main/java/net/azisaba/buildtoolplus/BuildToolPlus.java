@@ -20,9 +20,9 @@ public final class BuildToolPlus extends JavaPlugin implements Listener {
         this.saveDefaultConfig();
         this.reloadConfig();
 
-        // Set default value for maxSquareBuildAmount if it doesn't exist
-        if (!this.getConfig().contains("limits.maxSquareBuildAmount")) {
-            this.getConfig().set("limits.maxSquareBuildAmount", 64);
+        if (!this.getConfig().contains("limits.maxSquareRange")) {
+            int legacyValue = this.getConfig().getInt("limits.maxSquareBuildAmount", 14);
+            this.getConfig().set("limits.maxSquareRange", Math.max(1, Math.min(14, legacyValue)));
             this.saveConfig();
         }
 
@@ -72,8 +72,8 @@ public final class BuildToolPlus extends JavaPlugin implements Listener {
         return this.getConfig().getInt("limits." + key, 10000);
     }
 
-    public int getMaxSquareBuildAmount() {
-        return this.getConfig().getInt("limits.maxSquareBuildAmount", 64);
+    public int getMaxSquareRange() {
+        return this.getConfig().getInt("limits.maxSquareRange", 14);
     }
 
     public void setBlockLimit(String key, int value) {

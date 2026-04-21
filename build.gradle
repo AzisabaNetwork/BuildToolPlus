@@ -15,10 +15,15 @@ repositories {
         name = "sonatype"
         url = "https://oss.sonatype.org/content/groups/public/"
     }
+    maven {
+        name = "azisaba-repo"
+        url = "https://repo.azisaba.net/repository/maven-public/"
+    }
 }
 
 dependencies {
     compileOnly "com.destroystokyo.paper:paper-api:1.15-R0.1-SNAPSHOT"
+    compileOnly "xyz.acrylicstyle:StorageBox:1.5.6+1.15.2"
 }
 
 def targetJavaVersion = 8

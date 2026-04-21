@@ -31,7 +31,7 @@ public class GuiManager implements Listener {
     public void openGui(Player player) {
         Inventory gui = Bukkit.createInventory(new BuildToolMenuHolder(), 9, "BuildTool Menu");
         SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
-        int maxBuildAmount = plugin.getMaxSquareBuildAmount();
+        int maxBuildAmount = data.getMode() == BuildMode.SQUARE ? plugin.getMaxSquareRange() : 64;
 
         gui.setItem(0, createIcon(Material.RED_WOOL, ChatColor.RED + "Undo", ChatColor.GRAY + "直前の操作を取り消し"));
         gui.setItem(1, createIcon(Material.LIME_WOOL, ChatColor.GREEN + "Redo", ChatColor.GRAY + "Undoを取り消し"));
@@ -165,7 +165,7 @@ public class GuiManager implements Listener {
             else if (event.isLeftClick()) change = event.isShiftClick() ? -10 : -1;
 
             int newAmount = data.getBuildAmount() + change;
-            int maxBuildAmount = plugin.getMaxSquareBuildAmount(); // Get the configurable max build amount
+            int maxBuildAmount = data.getMode() == BuildMode.SQUARE ? plugin.getMaxSquareRange() : 64;
             // Apply the limit
             if (newAmount > maxBuildAmount) {
                 newAmount = maxBuildAmount;

@@ -10,7 +10,7 @@ limits:
   # 範囲設置モードで一度に設置できるブロック数の上限
   area_placement: 200
   # 正方形設置モードで一度に設置できるブロック数の上限
-  maxSquareBuildAmount: 64
+  maxSquareRange: 14
 
 # 各ツールレベルで使用可能な建築モードを設定します。
 # 使用可能なモード: LINE, SQUARE, DIAGONAL, AREA_PLACEMENT, DEBUG_STICK, AREA_SELECT, AREA_DELETE

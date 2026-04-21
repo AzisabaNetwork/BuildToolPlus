@@ -34,10 +34,19 @@ public class BuildProcess {
     }
 
     public void executeBuild(Player player, Block clickedBlock, BlockFace face, int amount, BuildMode mode) {
+        if (mode == BuildMode.SQUARE) {
+            int maxSquareRange = plugin.getMaxSquareRange();
+            if (!player.hasPermission("buildtool.bypasslimit") && amount > maxSquareRange) {
+                amount = maxSquareRange;
+                settingsManager.getPlayerData(player.getUniqueId()).setBuildAmount(amount);
+                player.sendMessage(ChatColor.YELLOW + "正方形設置の範囲は最大 " + maxSquareRange + " です。");
+            }
+        }
         final Material targetMaterial = clickedBlock.getType();
         final GameMode gameMode = player.getGameMode();
         final Location centerLocation = clickedBlock.getLocation();
         final boolean replaceMode = settingsManager.getPlayerData(player.getUniqueId()).isReplaceMode();
+        final int placementAmount = amount;
 
         logAction(player, "Build Request", "Mode: " + mode.name() + ", Amount: " + amount + ", Material: " + targetMaterial + ", At: " + formatLoc(centerLocation) + ", Replace: " + replaceMode);
 
@@ -58,18 +67,18 @@ public class BuildProcess {
             public void run() {
                 List<Location> locationsToBuild = new ArrayList<>();
                 if (mode == BuildMode.LINE) {
-                    for (int i = 1; i <= amount; i++) {
+                    for (int i = 1; i <= placementAmount; i++) {
                         locationsToBuild.add(centerLocation.clone().add(modX * i, modY * i, modZ * i));
                     }
                 }
                 else if (mode == BuildMode.SQUARE) {
                     int start, end;
-                    if (amount % 2 != 0) {
-                        int radius = (amount - 1) / 2;
+                    if (placementAmount % 2 != 0) {
+                        int radius = (placementAmount - 1) / 2;
                         start = -radius;
                         end = radius;
                     } else {
-                        int half = amount / 2;
+                        int half = placementAmount / 2;
                         start = -half;
                         end = half - 1;
                     }
@@ -88,7 +97,7 @@ public class BuildProcess {
                     }
                 }
                 else if (mode == BuildMode.DIAGONAL) {
-                    for (int i = 1; i <= amount; i++) {
+                    for (int i = 1; i <= placementAmount; i++) {
                         double x = dirX * i;
                         double z = dirZ * i;
                         double y = stepY * i;
@@ -515,8 +524,18 @@ public class BuildProcess {
     }
 
     private boolean removeItem(Player player, Material mat) {
-        for (ItemStack is : player.getInventory().getContents()) {
-            if (is != null && is.getType() == mat && is.getAmount() > 0) {
+        ItemStack[] contents = player.getInventory().getContents();
+        for (int slot = 0; slot < contents.length; slot++) {
+            ItemStack is = contents[slot];
+            if (is == null) {
+                continue;
+            }
+            ItemStack updatedStorageBox = StorageBoxCompat.consumeMatchingItem(is, new ItemStack(mat));
+            if (updatedStorageBox != null) {
+                player.getInventory().setItem(slot, updatedStorageBox);
+                return true;
+            }
+            if (is.getType() == mat && is.getAmount() > 0) {
                 is.setAmount(is.getAmount() - 1);
                 return true;
             }

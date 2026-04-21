@@ -2,6 +2,8 @@ name: BuildToolPlus
 version: '${version}'
 main: net.azisaba.buildtoolplus.BuildToolPlus
 api-version: '1.15'
+softdepend:
+  - StorageBox
 commands:
   buildtool:
     description: BuildTool Command
