@@ -20,8 +20,6 @@ public class GuiManager implements Listener {
     private final SettingsManager settingsManager;
     private final BuildProcess buildProcess;
     private final ToolManager toolManager;
-    private final String GUI_TITLE = "BuildTool Menu";
-    private final String CONFIRM_TITLE = "最終確認 - BuildTool Menu";
 
     public GuiManager(BuildToolPlus plugin, SettingsManager settingsManager, BuildProcess buildProcess, ToolManager toolManager) {
         this.plugin = plugin;
@@ -31,9 +29,9 @@ public class GuiManager implements Listener {
     }
 
     public void openGui(Player player) {
-        Inventory gui = Bukkit.createInventory(null, 9, GUI_TITLE);
+        Inventory gui = Bukkit.createInventory(new BuildToolMenuHolder(), 9, "BuildTool Menu");
         SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
-        int maxBuildAmount = plugin.getMaxSquareBuildAmount(); // Get the configurable max build amount
+        int maxBuildAmount = plugin.getMaxSquareBuildAmount();
 
         gui.setItem(0, createIcon(Material.RED_WOOL, ChatColor.RED + "Undo", ChatColor.GRAY + "直前の操作を取り消し"));
         gui.setItem(1, createIcon(Material.LIME_WOOL, ChatColor.GREEN + "Redo", ChatColor.GRAY + "Undoを取り消し"));
@@ -88,7 +86,7 @@ public class GuiManager implements Listener {
     }
 
     public void openConfirmGui(Player player) {
-        Inventory confirmGui = Bukkit.createInventory(null, 9, CONFIRM_TITLE);
+        Inventory confirmGui = Bukkit.createInventory(new BuildToolConfirmHolder(), 9, "最終確認 - BuildTool Menu");
         ItemStack yesItem = createIcon(Material.RED_STAINED_GLASS_PANE, ChatColor.RED + "" + ChatColor.BOLD + "実行する (削除)", ChatColor.GRAY + "元に戻せない場合があります");
         ItemStack noItem = createIcon(Material.LIME_STAINED_GLASS_PANE, ChatColor.GREEN + "" + ChatColor.BOLD + "キャンセル", ChatColor.GRAY + "メニューに戻ります");
         confirmGui.setItem(0, yesItem);
@@ -108,14 +106,13 @@ public class GuiManager implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        String title = event.getView().getTitle();
-        if (!title.equals(GUI_TITLE) && !title.equals(CONFIRM_TITLE)) return;
+        if (!(event.getInventory().getHolder() instanceof BuildToolMenuHolder) && !(event.getInventory().getHolder() instanceof BuildToolConfirmHolder)) return;
         event.setCancelled(true);
         if (event.getCurrentItem() == null || event.getCurrentItem().getType() == Material.AIR) return;
         Player player = (Player) event.getWhoClicked();
-        if (title.equals(GUI_TITLE)) {
+        if (event.getInventory().getHolder() instanceof BuildToolMenuHolder) {
             handleMainMenuClick(event, player);
-        } else if (title.equals(CONFIRM_TITLE)) {
+        } else if (event.getInventory().getHolder() instanceof BuildToolConfirmHolder) {
             handleConfirmMenuClick(event, player);
         }
     }
