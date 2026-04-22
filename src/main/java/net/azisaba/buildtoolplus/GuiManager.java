@@ -12,7 +12,12 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 
 public class GuiManager implements Listener {
 
@@ -20,16 +25,18 @@ public class GuiManager implements Listener {
     private final SettingsManager settingsManager;
     private final BuildProcess buildProcess;
     private final ToolManager toolManager;
+    private final TemplateManager templateManager;
 
-    public GuiManager(BuildToolPlus plugin, SettingsManager settingsManager, BuildProcess buildProcess, ToolManager toolManager) {
+    public GuiManager(BuildToolPlus plugin, SettingsManager settingsManager, BuildProcess buildProcess, ToolManager toolManager, TemplateManager templateManager) {
         this.plugin = plugin;
         this.settingsManager = settingsManager;
         this.buildProcess = buildProcess;
         this.toolManager = toolManager;
+        this.templateManager = templateManager;
     }
 
     public void openGui(Player player) {
-        Inventory gui = Bukkit.createInventory(new BuildToolMenuHolder(), 9, "BuildTool Menu");
+        Inventory gui = Bukkit.createInventory(new BuildToolMenuHolder(), 18, "BuildTool Menu");
         SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
         int maxBuildAmount = data.getMode() == BuildMode.SQUARE ? plugin.getMaxSquareRange() : 64;
 
@@ -78,7 +85,10 @@ public class GuiManager implements Listener {
 
         ItemStack handItem = player.getInventory().getItemInMainHand();
         ToolLevel level = toolManager.getToolLevel(handItem);
-        gui.setItem(8, createIcon(Material.NETHER_STAR,  ChatColor.AQUA + data.getMode().getName() + "モード",
+        gui.setItem(8, createIcon(Material.BOOKSHELF, ChatColor.LIGHT_PURPLE + "テンプレート一覧",
+                ChatColor.GRAY + "保存済みテンプレートを表示"));
+
+        gui.setItem(17, createIcon(Material.NETHER_STAR,  ChatColor.AQUA + data.getMode().getName() + "モード",
                 ChatColor.GRAY + "現在のレベル: " + level.getDisplayName(),
                 ChatColor.GRAY + "クリックで切替"));
 
@@ -95,6 +105,27 @@ public class GuiManager implements Listener {
         player.playSound(player.getLocation(), org.bukkit.Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 0.5f);
     }
 
+    public void openTemplateListGui(Player player, int page) {
+        List<TemplateSnapshot> templates = new ArrayList<>(templateManager.getTemplates());
+        int maxPage = Math.max(1, (int) Math.ceil(templates.size() / 45.0));
+        int currentPage = Math.max(1, Math.min(page, maxPage));
+        Inventory gui = Bukkit.createInventory(new TemplateListHolder(currentPage), 54,
+                "テンプレート一覧 " + currentPage + "/" + maxPage);
+
+        int start = (currentPage - 1) * 45;
+        int end = Math.min(start + 45, templates.size());
+        for (int i = start; i < end; i++) {
+            TemplateSnapshot snapshot = templates.get(i);
+            int slot = i - start;
+            gui.setItem(slot, createTemplateIcon(snapshot));
+        }
+
+        gui.setItem(45, createIcon(Material.ARROW, ChatColor.YELLOW + "前のページ"));
+        gui.setItem(49, createIcon(Material.BARRIER, ChatColor.RED + "メニューに戻る"));
+        gui.setItem(53, createIcon(Material.ARROW, ChatColor.YELLOW + "次のページ"));
+        player.openInventory(gui);
+    }
+
     private ItemStack createIcon(Material mat, String name, String... lore) {
         ItemStack item = new ItemStack(mat);
         ItemMeta meta = item.getItemMeta();
@@ -106,7 +137,9 @@ public class GuiManager implements Listener {
 
     @EventHandler
     public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof BuildToolMenuHolder) && !(event.getInventory().getHolder() instanceof BuildToolConfirmHolder)) return;
+        if (!(event.getInventory().getHolder() instanceof BuildToolMenuHolder)
+                && !(event.getInventory().getHolder() instanceof BuildToolConfirmHolder)
+                && !(event.getInventory().getHolder() instanceof TemplateListHolder)) return;
         event.setCancelled(true);
         if (event.getCurrentItem() == null || event.getCurrentItem().getType() == Material.AIR) return;
         Player player = (Player) event.getWhoClicked();
@@ -114,6 +147,8 @@ public class GuiManager implements Listener {
             handleMainMenuClick(event, player);
         } else if (event.getInventory().getHolder() instanceof BuildToolConfirmHolder) {
             handleConfirmMenuClick(event, player);
+        } else if (event.getInventory().getHolder() instanceof TemplateListHolder) {
+            handleTemplateListClick(event, player, (TemplateListHolder) event.getInventory().getHolder());
         }
     }
 
@@ -191,6 +226,8 @@ public class GuiManager implements Listener {
             player.playSound(player.getLocation(), org.bukkit.Sound.UI_BUTTON_CLICK, 1f, 1f);
             openGui(player);
         } else if (slot == 8) {
+            openTemplateListGui(player, 1);
+        } else if (slot == 17) {
             ItemStack handItem = player.getInventory().getItemInMainHand();
             ToolLevel level = toolManager.getToolLevel(handItem);
             data.nextMode(level);
@@ -216,5 +253,64 @@ public class GuiManager implements Listener {
         } else if (event.getCurrentItem().getType() == Material.LIME_STAINED_GLASS_PANE) {
             openGui(player);
         }
+    }
+
+    private void handleTemplateListClick(InventoryClickEvent event, Player player, TemplateListHolder holder) {
+        int slot = event.getSlot();
+        if (slot == 45) {
+            openTemplateListGui(player, holder.getPage() - 1);
+            return;
+        }
+        if (slot == 49) {
+            openGui(player);
+            return;
+        }
+        if (slot == 53) {
+            openTemplateListGui(player, holder.getPage() + 1);
+            return;
+        }
+
+        if (slot < 0 || slot >= 45) {
+            return;
+        }
+
+        ItemStack clicked = event.getCurrentItem();
+        if (clicked == null || clicked.getType() == Material.AIR || !clicked.hasItemMeta()) {
+            return;
+        }
+
+        String displayName = ChatColor.stripColor(clicked.getItemMeta().getDisplayName());
+        if (displayName == null || displayName.isEmpty()) {
+            return;
+        }
+
+        TemplateSnapshot snapshot = templateManager.getTemplate(displayName);
+        if (snapshot == null) {
+            player.sendMessage(ChatColor.RED + "テンプレートが見つかりません。再度開き直してください。");
+            openTemplateListGui(player, holder.getPage());
+            return;
+        }
+
+        SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
+        data.beginTemplatePlacement(snapshot.getName());
+        player.closeInventory();
+        plugin.getPreviewSync().sync(player);
+        player.sendMessage(ChatColor.GREEN + "テンプレートを選択しました: " + snapshot.getName());
+        player.sendMessage(ChatColor.YELLOW + "設置したい場所のブロックを右クリックすると確定します。Shift+右クリックでキャンセルできます。");
+    }
+
+    private ItemStack createTemplateIcon(TemplateSnapshot snapshot) {
+        String creatorName = Bukkit.getOfflinePlayer(snapshot.getCreator()).getName();
+        if (creatorName == null || creatorName.isEmpty()) {
+            creatorName = snapshot.getCreator().toString();
+        }
+        String created = new SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.JAPAN).format(new Date(snapshot.getCreatedAt()));
+        return createIcon(Material.STRUCTURE_BLOCK,
+                ChatColor.AQUA + snapshot.getName(),
+                ChatColor.GRAY + "サイズ: " + snapshot.getSizeX() + "x" + snapshot.getSizeY() + "x" + snapshot.getSizeZ(),
+                ChatColor.GRAY + "ブロック数: " + snapshot.getBlockCount(),
+                ChatColor.GRAY + "作成者: " + creatorName,
+                ChatColor.GRAY + "作成日時: " + created,
+                ChatColor.YELLOW + "クリックで設置待機");
     }
 }

@@ -103,6 +103,8 @@ public class SettingsManager {
         private boolean offHandEnabled = true;
         private boolean surfacePlacement = true;
         private boolean replaceMode = false;
+        private String selectedTemplateName;
+        private boolean templatePlacementPending = false;
         private final ToolManager toolManager;
 
         public PlayerBuildData(ToolManager toolManager) {
@@ -184,7 +186,27 @@ public class SettingsManager {
         }
 
         public boolean isReplaceMode() { return replaceMode; }
+
         public void setReplaceMode(boolean replaceMode) { this.replaceMode = replaceMode; }
+
         public void toggleReplaceMode() { this.replaceMode = !this.replaceMode; }
+
+        public String getSelectedTemplateName() {
+            return selectedTemplateName;
+        }
+
+        public boolean isTemplatePlacementPending() {
+            return templatePlacementPending;
+        }
+
+        public void beginTemplatePlacement(String templateName) {
+            this.selectedTemplateName = templateName;
+            this.templatePlacementPending = true;
+        }
+
+        public void clearTemplatePlacement() {
+            this.selectedTemplateName = null;
+            this.templatePlacementPending = false;
+        }
     }
 }

@@ -17,3 +17,6 @@ permissions:
   buildtool.bypasslimit:
     description: Allows user to bypass block limits.
     default: op
+  buildtool.template:
+    description: Allows user to use template subcommands.
+    default: true

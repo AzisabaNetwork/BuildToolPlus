@@ -172,6 +172,42 @@ public class BuildProcess {
         }.runTaskAsynchronously(plugin);
     }
 
+    public boolean executeTemplatePlacement(Player player, TemplateSnapshot snapshot, Block clickedBlock, BlockFace face) {
+        if (snapshot == null || clickedBlock == null || face == null) {
+            return false;
+        }
+
+        final Location anchor = clickedBlock.getLocation().add(face.getModX(), face.getModY(), face.getModZ());
+        final GameMode gameMode = player.getGameMode();
+        final boolean replaceMode = settingsManager.getPlayerData(player.getUniqueId()).isReplaceMode();
+        final int limit = plugin.getBlockLimit("template_placement");
+
+        if (!player.hasPermission("buildtool.bypasslimit") && snapshot.getBlockCount() > limit) {
+            player.sendMessage(ChatColor.RED + "テンプレートが大きすぎます！(上限: " + limit + "ブロック)");
+            return false;
+        }
+
+        List<TemplatePlaceTask> tasks = new ArrayList<>();
+        for (TemplateBlock templateBlock : snapshot.getBlocks()) {
+            Location target = anchor.clone().add(templateBlock.getOffsetX(), templateBlock.getOffsetY(), templateBlock.getOffsetZ());
+            try {
+                BlockData blockData = Bukkit.createBlockData(templateBlock.getBlockData());
+                tasks.add(new TemplatePlaceTask(target, blockData));
+            } catch (IllegalArgumentException e) {
+                plugin.getLogger().warning("無効なBlockDataをスキップ: " + templateBlock.getBlockData());
+            }
+        }
+
+        if (tasks.isEmpty()) {
+            player.sendMessage(ChatColor.RED + "テンプレートのブロックデータが無効です。");
+            return false;
+        }
+
+        logAction(player, "Template Placement", "Template: " + snapshot.getName() + ", Anchor: " + formatLoc(anchor) + ", Replace: " + replaceMode);
+        startTemplatePlacementQueue(player, tasks, gameMode, replaceMode);
+        return true;
+    }
+
     public void executeRegionClear(Player player, Location pos1, Location pos2) {
         final GameMode gameMode = player.getGameMode();
         logAction(player, "Region Clear", "From: " + formatLoc(pos1) + ", To: " + formatLoc(pos2));
@@ -343,6 +379,16 @@ public class BuildProcess {
         public ModifyTask(Location loc, BlockData newData) { this.loc = loc; this.newData = newData; }
     }
 
+    private static class TemplatePlaceTask {
+        Location loc;
+        BlockData data;
+
+        TemplatePlaceTask(Location loc, BlockData data) {
+            this.loc = loc;
+            this.data = data;
+        }
+    }
+
     private void startModifyQueue(Player player, List<ModifyTask> tasks) {
         HistoryManager.EditSession session = new HistoryManager.EditSession();
         boolean undoOn = settingsManager.getPlayerData(player.getUniqueId()).isUndoEnabled();
@@ -470,6 +516,71 @@ public class BuildProcess {
                     if (!session.oldStates.isEmpty() || !undoOn) {
                         String msg = (material == Material.AIR) ? "削除が完了しました" : "設置が完了しました";
                         player.sendMessage(ChatColor.GREEN + msg + ": " + session.newStates.size() + "ブロック");
+                        player.playSound(player.getLocation(), Sound.BLOCK_STONE_PLACE, 1f, 1f);
+                    } else {
+                        player.sendMessage(ChatColor.YELLOW + "設置可能な場所がありませんでした。");
+                    }
+                    this.cancel();
+                }
+            }
+        }.runTaskTimer(plugin, 0L, 1L);
+    }
+
+    private void startTemplatePlacementQueue(Player player, List<TemplatePlaceTask> tasks, GameMode gameMode, boolean replace) {
+        final int BLOCKS_PER_TICK = 100;
+        final HistoryManager.EditSession session = new HistoryManager.EditSession();
+        final Queue<TemplatePlaceTask> queue = new ArrayDeque<>(tasks);
+        final boolean undoOn = settingsManager.getPlayerData(player.getUniqueId()).isUndoEnabled();
+
+        new BukkitRunnable() {
+            @Override
+            public void run() {
+                if (!player.isOnline()) {
+                    this.cancel();
+                    return;
+                }
+
+                int processed = 0;
+                while (!queue.isEmpty() && processed < BLOCKS_PER_TICK) {
+                    TemplatePlaceTask task = queue.poll();
+                    Block block = task.loc.getBlock();
+                    Material targetMaterial = task.data.getMaterial();
+
+                    if (!replace && block.getType() != Material.AIR && !block.isLiquid()) {
+                        continue;
+                    }
+
+                    if (block.getBlockData().matches(task.data)) {
+                        continue;
+                    }
+
+                    if (gameMode != GameMode.CREATIVE && targetMaterial != Material.AIR) {
+                        if (!removeItem(player, targetMaterial)) {
+                            player.sendMessage(ChatColor.RED + "設置できるブロックが不足しています！");
+                            if (undoOn && !session.oldStates.isEmpty()) {
+                                historyManager.saveHistory(player.getUniqueId(), session);
+                            }
+                            this.cancel();
+                            return;
+                        }
+                    }
+
+                    if (undoOn) {
+                        session.oldStates.put(task.loc, block.getBlockData().clone());
+                    }
+                    block.setBlockData(task.data, false);
+                    if (undoOn) {
+                        session.newStates.put(task.loc, block.getBlockData().clone());
+                    }
+                    processed++;
+                }
+
+                if (queue.isEmpty()) {
+                    if (undoOn && !session.oldStates.isEmpty()) {
+                        historyManager.saveHistory(player.getUniqueId(), session);
+                    }
+                    if (!session.oldStates.isEmpty() || !undoOn) {
+                        player.sendMessage(ChatColor.GREEN + "テンプレート設置が完了しました: " + session.newStates.size() + "ブロック");
                         player.playSound(player.getLocation(), Sound.BLOCK_STONE_PLACE, 1f, 1f);
                     } else {
                         player.sendMessage(ChatColor.YELLOW + "設置可能な場所がありませんでした。");

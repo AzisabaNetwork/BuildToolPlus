@@ -34,7 +34,6 @@ public class ToolManager {
         ConfigurationSection section = plugin.getConfig().getConfigurationSection("tool_levels");
         if (section == null) {
             plugin.getLogger().warning("`tool_levels` section not found in config.yml. Using defaults.");
-            // Add empty sets for each level to prevent errors
             for (int i = 0; i < ToolLevel.values().length; i++) {
                 levelModes.add(EnumSet.noneOf(BuildMode.class));
             }

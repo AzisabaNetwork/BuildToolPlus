@@ -9,6 +9,10 @@ limits:
   area_select: 20000
   # 範囲設置モードで一度に設置できるブロック数の上限
   area_placement: 200
+  # テンプレート保存時に読み取れる範囲ブロック数の上限
+  template_save: 20000
+  # テンプレート設置時に一度に設置できるブロック数の上限
+  template_placement: 5000
   # 正方形設置モードで一度に設置できるブロック数の上限
   maxSquareRange: 14
 

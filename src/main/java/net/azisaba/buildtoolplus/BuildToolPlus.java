@@ -4,6 +4,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class BuildToolPlus extends JavaPlugin implements Listener {
@@ -14,6 +15,7 @@ public final class BuildToolPlus extends JavaPlugin implements Listener {
     private HistoryManager historyManager;
     private BuildProcess buildProcess;
     private BuildToolPreviewSync previewSync;
+    private TemplateManager templateManager;
 
     @Override
     public void onEnable() {
@@ -29,19 +31,27 @@ public final class BuildToolPlus extends JavaPlugin implements Listener {
         this.toolManager = new ToolManager(this);
         this.settingsManager = new SettingsManager(this, toolManager);
         this.historyManager = new HistoryManager();
+        this.templateManager = new TemplateManager(this);
+        this.templateManager.loadAll();
         this.buildProcess = new BuildProcess(this, historyManager, settingsManager, toolManager);
-        this.guiManager = new GuiManager(this, settingsManager, buildProcess, toolManager);
+        this.guiManager = new GuiManager(this, settingsManager, buildProcess, toolManager, templateManager);
         this.previewSync = new BuildToolPreviewSync(this, settingsManager);
 
         this.getServer().getPluginManager().registerEvents(new BuildListener(this, settingsManager, guiManager, toolManager, buildProcess), this);
         this.getServer().getPluginManager().registerEvents(guiManager, this);
         this.getServer().getPluginManager().registerEvents(previewSync, this);
         this.getServer().getPluginManager().registerEvents(this, this);
-        this.getServer().getMessenger().registerIncomingPluginChannel(this, BuildToolPreviewSync.CHANNEL, previewSync);
-        this.getServer().getMessenger().registerOutgoingPluginChannel(this, BuildToolPreviewSync.CHANNEL);
+        this.getServer().getMessenger().registerIncomingPluginChannel(this, BuildToolPreviewApi.CHANNEL, previewSync);
+        this.getServer().getMessenger().registerOutgoingPluginChannel(this, BuildToolPreviewApi.CHANNEL);
 
-        this.getCommand("buildtool").setExecutor(new BuildToolCommand(this, toolManager, settingsManager));
-        this.getCommand("buildtool").setTabCompleter(new BuildToolTabCompleter(this));
+        PluginCommand command = this.getCommand("buildtool");
+        if (command == null) {
+            this.getLogger().severe("buildtool command is not defined in plugin.yml");
+            this.getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        command.setExecutor(new BuildToolCommand(this, toolManager, settingsManager, guiManager, templateManager));
+        command.setTabCompleter(new BuildToolTabCompleter(this, templateManager));
 
         this.getLogger().info("BuildTool has been enabled.");
     }
@@ -51,8 +61,8 @@ public final class BuildToolPlus extends JavaPlugin implements Listener {
         if (settingsManager != null) {
             settingsManager.saveAll();
         }
-        this.getServer().getMessenger().unregisterIncomingPluginChannel(this, BuildToolPreviewSync.CHANNEL, previewSync);
-        this.getServer().getMessenger().unregisterOutgoingPluginChannel(this, BuildToolPreviewSync.CHANNEL);
+        this.getServer().getMessenger().unregisterIncomingPluginChannel(this, BuildToolPreviewApi.CHANNEL, previewSync);
+        this.getServer().getMessenger().unregisterOutgoingPluginChannel(this, BuildToolPreviewApi.CHANNEL);
     }
 
     @EventHandler
@@ -82,7 +92,21 @@ public final class BuildToolPlus extends JavaPlugin implements Listener {
         this.reloadConfig();
     }
 
+    public void reloadAllSettings() {
+        this.reloadConfig();
+        if (toolManager != null) {
+            toolManager.loadLevelModes();
+        }
+        if (templateManager != null) {
+            templateManager.loadAll();
+        }
+    }
+
     public BuildToolPreviewSync getPreviewSync() {
         return previewSync;
+    }
+
+    public TemplateManager getTemplateManager() {
+        return templateManager;
     }
 }

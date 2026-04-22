@@ -53,6 +53,37 @@ public class BuildListener implements Listener {
         SettingsManager.PlayerBuildData data = settingsManager.getPlayerData(player.getUniqueId());
         BuildMode mode = data.getMode();
         ToolLevel level = toolManager.getToolLevel(activeTool);
+
+        if (data.isTemplatePlacementPending()) {
+            if (player.isSneaking() && (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK)) {
+                data.clearTemplatePlacement();
+                plugin.getPreviewSync().sync(player);
+                player.sendMessage(ChatColor.YELLOW + "テンプレート設置待機をキャンセルしました。");
+                return;
+            }
+            if (action == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null) {
+                TemplateSnapshot snapshot = plugin.getTemplateManager().getTemplate(data.getSelectedTemplateName());
+                if (snapshot == null) {
+                    data.clearTemplatePlacement();
+                    plugin.getPreviewSync().sync(player);
+                    player.sendMessage(ChatColor.RED + "選択中のテンプレートが見つかりません。再選択してください。");
+                    return;
+                }
+                if (buildProcess.executeTemplatePlacement(player, snapshot, event.getClickedBlock(), event.getBlockFace())) {
+                    data.clearTemplatePlacement();
+                    settingsManager.clearSelection(player.getUniqueId());
+                    plugin.getPreviewSync().sync(player);
+                }
+                return;
+            }
+            if (action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK || action == Action.RIGHT_CLICK_AIR) {
+                player.spigot().sendMessage(ChatMessageType.ACTION_BAR,
+                        new TextComponent(ChatColor.AQUA + "テンプレート待機中: " + ChatColor.BOLD + data.getSelectedTemplateName()
+                                + ChatColor.YELLOW + " / ブロック右クリックで確定"));
+                return;
+            }
+        }
+
         if (player.isSneaking()) {
             if (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK) {
                 data.nextMode(level);
